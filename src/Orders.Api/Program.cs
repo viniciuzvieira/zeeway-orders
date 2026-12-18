@@ -19,11 +19,8 @@ builder.Services.AddDbContext<Store>(opts => opts.UseNpgsql(builder.Configuratio
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealth>("postgres");
 builder.Services.AddScoped<PaymentDispatch>();
 builder.Services.AddScoped<OutboxPublisher>();
-if (builder.Configuration.GetValue("Workers:Enabled", true))
-{
-    builder.Services.AddHostedService<ChargeWorker>();
-    builder.Services.AddHostedService<OutboxWorker>();
-}
+builder.Services.AddHostedService<ChargeWorker>();
+builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddHttpClient("gateway", c =>
     c.BaseAddress = new Uri(builder.Configuration["Payments:GatewayUrl"] ?? "http://gateway:8080/"))
     .AddStandardResilienceHandler(options =>
@@ -83,4 +80,5 @@ public sealed class DatabaseHealth(Store db) : IHealthCheck
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct) =>
         await db.Database.CanConnectAsync(ct) ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy();
 }
+
 
