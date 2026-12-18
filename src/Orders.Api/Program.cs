@@ -85,7 +85,7 @@ app.MapPost("/webhooks/payments", PaymentWebhook.Receive)
     .Produces(204).ProducesProblem(400).ProducesProblem(401).ProducesProblem(404)
     .ProducesProblem(409).ProducesProblem(503)
     .WithSummary("Recebe uma confirmação assinada do gateway")
-    .WithDescription("X-Payment-Signature contém HMAC-SHA256 hexadecimal sobre os bytes exatos do corpo, com o segredo em UTF-8. Eventos repetidos retornam 204. O primeiro estado terminal aceito vence.");
+    .WithDescription("X-Payment-Signature contém HMAC-SHA256 hexadecimal sobre os bytes exatos do corpo, com o segredo em UTF-8. Eventos repetidos retornam 204. O primeiro estado terminal aceito vence. eventId e orderId devem ser UUIDs, sequence deve ser positiva e type aceita payment.approved ou payment.failed. Use o mesmo eventId nos reenvios.");
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
 app.Run();
