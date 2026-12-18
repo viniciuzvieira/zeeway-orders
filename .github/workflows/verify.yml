@@ -52,7 +52,7 @@ jobs:
         run: |
           dotnet tool restore
           dotnet build -c Release --warnaserror
-          dotnet ef migrations has-pending-model-changes --project src/Orders.Api -c Release --no-build
+          dotnet ef migrations has-pending-model-changes --project src/Orders.Api --configuration Release --no-build
       - name: Domain and PostgreSQL integration tests
         env:
           TEST_DATABASE: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Username=postgres;Database=orders_test
@@ -87,3 +87,4 @@ jobs:
       - name: Stop the CI stack
         if: always()
         run: docker compose -f compose.yaml -f compose.telemetry.yaml down --volumes
+
