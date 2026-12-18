@@ -1,0 +1,70 @@
+name: zeeway-orders
+services:
+  init:
+    image: alpine:3.22
+    volumes:
+      - config:/config
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 022
+        random_hex() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+        cd /config
+        if [ ! -s db-password ]; then random_hex > db.tmp && mv db.tmp db-password; fi
+        if [ ! -s Payments__Secret ]; then random_hex > hmac.tmp && mv hmac.tmp Payments__Secret; fi
+        printf 'Host=db;Database=orders;Username=orders;Password=%s' "$$(cat db-password)" > connection.tmp
+        mv connection.tmp ConnectionStrings__Orders
+  db:
+    image: postgres:16-alpine
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD_FILE: /run/orders-config/db-password
+    volumes:
+      - data:/var/lib/postgresql/data
+      - config:/run/orders-config:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  gateway:
+    build:
+      context: .
+      target: gateway
+    environment:
+      Simulator__Mode: ${GATEWAY_MODE:-approve}
+    volumes:
+      - config:/run/orders-config:ro
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build:
+      context: .
+      target: api
+    ports:
+      - "127.0.0.1:${ORDERS_PORT:-8080}:8080"
+    volumes:
+      - config:/run/orders-config:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: tests
+    volumes:
+      - config:/run/orders-config:ro
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  config:
+  data:
