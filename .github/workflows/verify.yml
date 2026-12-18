@@ -88,3 +88,20 @@ jobs:
       - name: Stop the CI stack
         if: always()
         run: docker compose -f compose.yaml -f compose.telemetry.yaml down --volumes
+
+  homologate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recover a pending charge after restarting the API
+        run: python3 scripts/staging_smoke.py
+      - name: Show diagnostics
+        if: failure()
+        run: docker compose logs --tail 80 api gateway
+      - name: Stop staging
+        if: always()
+        run: docker compose down --volumes

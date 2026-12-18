@@ -80,7 +80,7 @@ O collector recebe OTLP por gRPC na rede interna e exibe traces e métricas. Enc
 - `dotnet test --filter FullyQualifiedName~DomainTests` executa os testes de domínio com o SDK .NET 10.
 - Para a suíte completa, defina `TEST_DATABASE` com a connection string de uma base PostgreSQL de testes e execute `dotnet test`. A fixture cria um schema exclusivo, aplica a migration real e o remove ao terminar.
 - O GitHub Actions valida OpenSpec, compila com avisos como erros, verifica divergência de migrations e executa os testes. Depois sobe o Compose com telemetria e o modo `recover`. O check consulta o banco para conferir uma cobrança entregue e um `OrderPaid` publicado e verifica a chegada de um trace e de uma métrica ao collector.
-- O desenvolvimento ocorre em `develop`. O fluxo de promoção é **develop → PR → staging → PR → main**. O check valida origem e destino da promoção. As duas branches de destino exigem PR e o check `verify`.
+- O desenvolvimento ocorre em `develop`. O fluxo de promoção é **develop → PR → staging → PR → main**. O check valida origem e destino da promoção. As duas branches de destino exigem PR e o check `verify`. Após o merge em staging, um job sobe o ambiente efêmero, cria um pedido com o gateway indisponível, aguarda a gravação da tentativa, reinicia a API e verifica a recuperação até Paid. Uma regra no GitHub exige o deployment bem-sucedido desse commit no ambiente `staging` para liberar a main. Só a branch staging pode usar esse ambiente.
 - A evolução da especificação está em `openspec/` e no histórico Git, desde a proposta até a validação. Para conferir em uma máquina com Node 22.12+ rode `npm ci` e `npx openspec validate --all --strict`.
 
 ## Decisões e limites

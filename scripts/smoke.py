@@ -32,16 +32,20 @@ def create():
         return response.status, json.load(response)["id"]
 
 
-def approved():
+def status_of(order_id):
     with urlopen(base + "/orders/" + order_id, timeout=5) as response:
-        return json.load(response)["status"] == "Paid"
+        return json.load(response)["status"]
+
+
+def wait_ready():
+    eventually(lambda: urlopen(base + "/health/ready", timeout=3).read() == b"Healthy",
+               "API did not become ready")
 
 
 if __name__ == "__main__":
-    eventually(lambda: urlopen(base + "/health/ready", timeout=3).read() == b"Healthy",
-               "API did not become ready")
+    wait_ready()
     status, order_id = create()
     assert status == 201
     assert create() == (200, order_id)
-    eventually(approved, "Payment did not reach Paid")
+    eventually(lambda: status_of(order_id) == "Paid", "Payment did not reach Paid")
     print(order_id)

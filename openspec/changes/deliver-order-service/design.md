@@ -14,6 +14,8 @@ Garantir uma identidade de cobrança por pedido e preservar o primeiro resultado
 - Publicar no PostgreSQL via NOTIFY e manter o conteúdo durável na tabela outbox para consultas por ID.
 - Testar com PostgreSQL real. Em CI, promover develop para staging e staging para main somente após validar o Compose.
 
+- Vincular a promoção para main a um deployment obrigatório do SHA no ambiente staging. O job de homologação exercita uma reinicialização entre a gravação de uma tentativa e a recuperação do provedor.
+
 ## Risks / Trade-offs
 
 O contrato de idempotência do provedor é indispensável. O primeiro evento terminal aceito vence em caso de contradição. Uma notificação perdida exige releitura do histórico durável.
