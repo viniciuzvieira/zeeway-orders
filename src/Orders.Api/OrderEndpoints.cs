@@ -7,11 +7,20 @@ public static class OrderEndpoints
 {
     public static void MapOrders(this WebApplication app)
     {
-        app.MapPost("/orders", Create);
+        app.MapPost("/orders", Create)
+            .Produces<OrderResponse>(201).Produces<OrderResponse>(200).ProducesProblem(400).ProducesProblem(409)
+            .WithSummary("Cria um pedido e agenda a cobrança")
+            .WithDescription("Retorna Pending após persistir pedido e intenção de cobrança. Repetições com a mesma chave e conteúdo retornam o pedido existente.");
         app.MapGet("/orders/{id:guid}", async (Guid id, Store db, CancellationToken ct) =>
             await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id, ct) is { } order
-                ? Results.Ok(View(order)) : Results.NotFound());
-        app.MapGet("/orders", List);
+                ? Results.Ok(View(order)) : Results.NotFound())
+            .Produces<OrderResponse>().ProducesProblem(404)
+            .WithSummary("Consulta o pedido pelo ID")
+            .WithDescription("Retorna itens, valor em BRL, e-mail, criação UTC e estado atual. Pending aguarda confirmação, Paid e Failed são terminais.");
+        app.MapGet("/orders", List)
+            .Produces<OrderPage>().ProducesProblem(400)
+            .WithSummary("Lista pedidos com paginação e filtro por estado")
+            .WithDescription("page começa em 1 e aceita até 1000000. pageSize usa 20 por padrão e aceita de 1 a 100. status aceita Pending, Paid ou Failed, sem diferenciar maiúsculas. Ordena por criação decrescente e ID. Uma página vazia retorna 200.");
     }
 
     private static async Task<IResult> Create(CreateOrder request, HttpContext http, Store db, CancellationToken ct)
@@ -50,7 +59,7 @@ public static class OrderEndpoints
 
     private static IResult Replay(Order order, OrderInput input) =>
         order.Fingerprint == input.Fingerprint ? Results.Ok(View(order)) :
-            Results.Problem(statusCode: 409, detail: "A chave já está associada a outro conteúdo.");
+            Results.Problem(statusCode: 409, detail: "A chave já estÃ¡ associada a outro conteúdo.");
 
     private static async Task<IResult> List(int? page, int? pageSize, string? status, Store db, CancellationToken ct)
     {
@@ -71,12 +80,14 @@ public static class OrderEndpoints
         var count = await query.CountAsync(ct);
         var rows = await query.OrderByDescending(o => o.CreatedAt).ThenBy(o => o.Id)
             .Skip((number - 1) * size).Take(size).ToListAsync(ct);
-        return Results.Ok(new { page = number, pageSize = size, totalCount = count, items = rows.Select(View) });
+        return Results.Ok(new OrderPage(number, size, count, rows.Select(View).ToArray()));
     }
 
-    private static object View(Order order) => new
-    {
+    private static OrderResponse View(Order order) => new(
         order.Id, order.CustomerEmail, order.Total, order.Status, order.CreatedAt,
-        Items = JsonSerializer.Deserialize<Item[]>(order.ItemsJson)
-    };
+        JsonSerializer.Deserialize<Item[]>(order.ItemsJson)!);
 }
+
+public sealed record OrderResponse(Guid Id, string CustomerEmail, decimal Total,
+    OrderStatus Status, DateTimeOffset CreatedAt, Item[] Items);
+public sealed record OrderPage(int Page, int PageSize, int TotalCount, OrderResponse[] Items);
