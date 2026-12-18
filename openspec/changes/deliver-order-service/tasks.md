@@ -7,6 +7,7 @@
 - [ ] 2.3 Instrumentar e executar a aplicação completa em Compose.
 
 ## 3. Verificação e promoção
-- [ ] 3.1 Verificar regras de domínio e integração concorrente em PostgreSQL.
+- [x] 3.1 Verificar regras de domínio e integração concorrente em PostgreSQL.
 - [ ] 3.2 Validar a esteira, documentar a operação e arquivar a mudança.
+
 

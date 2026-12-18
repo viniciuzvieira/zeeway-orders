@@ -1,0 +1,7 @@
+**
+!src/
+!src/**
+**/bin/
+**/obj/
+!global.json
+!Directory.Build.props
