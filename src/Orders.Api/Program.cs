@@ -10,6 +10,16 @@ using Orders.Api;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddKeyPerFile("/run/orders-config", optional: true);
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 128 * 1024);
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
+    {
+        Title = "Zeeway Orders", Version = "v1",
+        Description = "Pedidos com pagamento assíncrono. A criação retorna Pending e a confirmação chega por webhook assinado."
+    });
+    options.OperationFilter<SwaggerHeaders>();
+});
 builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
     ctx.ProblemDetails.Extensions["correlationId"] = ctx.HttpContext.TraceIdentifier);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -51,7 +61,7 @@ builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("orders-
 var app = builder.Build();
 if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Orders")) ||
     app.Configuration["Payments:Secret"] is not { Length: >= 32 })
-    throw new InvalidOperationException("Configure ConnectionStrings:Orders e Payments:Secret (mínimo 32 caracteres).");
+    throw new InvalidOperationException("Configure ConnectionStrings:Orders e Payments:Secret (mÃ­nimo 32 caracteres).");
 
 await using (var scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<Store>().Database.MigrateAsync();
@@ -67,8 +77,15 @@ app.Use(async (http, next) =>
 });
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseSwagger();
+app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "Zeeway Orders v1"));
 app.MapOrders();
-app.MapPost("/webhooks/payments", PaymentWebhook.Receive);
+app.MapPost("/webhooks/payments", PaymentWebhook.Receive)
+    .Accepts<Confirmation>("application/json")
+    .Produces(204).ProducesProblem(400).ProducesProblem(401).ProducesProblem(404)
+    .ProducesProblem(409).ProducesProblem(503)
+    .WithSummary("Recebe uma confirmação assinada do gateway")
+    .WithDescription("X-Payment-Signature contém HMAC-SHA256 hexadecimal sobre os bytes exatos do corpo, com o segredo em UTF-8. Eventos repetidos retornam 204. O primeiro estado terminal aceito vence.");
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready");
 app.Run();

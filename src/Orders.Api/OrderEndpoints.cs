@@ -7,7 +7,10 @@ public static class OrderEndpoints
 {
     public static void MapOrders(this WebApplication app)
     {
-        app.MapPost("/orders", Create);
+        app.MapPost("/orders", Create)
+            .Produces(201).Produces(200).ProducesProblem(400).ProducesProblem(409)
+            .WithSummary("Cria um pedido e agenda a cobrança")
+            .WithDescription("Retorna Pending após persistir pedido e intenção de cobrança. Repetições com a mesma chave e conteúdo retornam o pedido existente.");
         app.MapGet("/orders/{id:guid}", async (Guid id, Store db, CancellationToken ct) =>
             await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id, ct) is { } order
                 ? Results.Ok(View(order)) : Results.NotFound());
@@ -19,7 +22,7 @@ public static class OrderEndpoints
         var keys = http.Request.Headers["Idempotency-Key"];
         if (keys.Count != 1 || keys[0] is not { Length: > 0 and <= 128 } key ||
             key.Any(c => c < '!' || c > '~'))
-            return Results.Problem(statusCode: 400, detail: "Informe uma Idempotency-Key ASCII de até 128 caracteres.");
+            return Results.Problem(statusCode: 400, detail: "Informe uma Idempotency-Key ASCII de atÃ© 128 caracteres.");
 
         if (OrderInput.Normalize(request) is not { } input)
             return Results.Problem(statusCode: 400, detail: "Verifique o e-mail, os itens e a soma do pedido.");
@@ -50,13 +53,13 @@ public static class OrderEndpoints
 
     private static IResult Replay(Order order, OrderInput input) =>
         order.Fingerprint == input.Fingerprint ? Results.Ok(View(order)) :
-            Results.Problem(statusCode: 409, detail: "A chave já está associada a outro conteúdo.");
+            Results.Problem(statusCode: 409, detail: "A chave jÃ¡ estÃ¡ associada a outro conteÃºdo.");
 
     private static async Task<IResult> List(int? page, int? pageSize, string? status, Store db, CancellationToken ct)
     {
         int number = page ?? 1, size = pageSize ?? 20;
         if (number is < 1 or > 1000000 || size is < 1 or > 100)
-            return Results.Problem(statusCode: 400, detail: "Página ou tamanho fora do intervalo.");
+            return Results.Problem(statusCode: 400, detail: "PÃ¡gina ou tamanho fora do intervalo.");
 
         var query = db.Orders.AsNoTracking();
         if (status is not null)
