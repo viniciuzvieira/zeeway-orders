@@ -18,7 +18,7 @@ def eventually(check, message):
         try:
             if result := check():
                 return result
-        except URLError:
+        except (URLError, ConnectionError, TimeoutError):
             pass
         time.sleep(1)
     raise RuntimeError(message)

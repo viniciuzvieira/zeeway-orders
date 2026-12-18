@@ -1,7 +1,11 @@
 **
 !src/
 !src/**
+!tests/
+!tests/**
 **/bin/
 **/obj/
 !global.json
 !Directory.Build.props
+
+!Orders.slnx

@@ -55,6 +55,16 @@ services:
         condition: service_healthy
       gateway:
         condition: service_started
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: tests
+    volumes:
+      - config:/run/orders-config:ro
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   config:
   data:

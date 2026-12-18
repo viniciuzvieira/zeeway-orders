@@ -76,6 +76,7 @@ O collector recebe OTLP por gRPC na rede interna e exibe traces e métricas. Enc
 
 ## Testes e entrega
 
+- Com Docker, `docker compose --profile test run --build --rm tests` executa a suíte completa com o PostgreSQL do Compose. Cada execução isola seus dados em um schema temporário.
 - `dotnet test --filter FullyQualifiedName~DomainTests` executa os testes de domínio com o SDK .NET 10.
 - Para a suíte completa, defina `TEST_DATABASE` com a connection string de uma base PostgreSQL de testes e execute `dotnet test`. A fixture cria um schema exclusivo, aplica a migration real e o remove ao terminar.
 - O GitHub Actions valida OpenSpec, compila com avisos como erros, verifica divergência de migrations e executa os testes. Depois sobe o Compose com telemetria e o modo `recover`. O check consulta o banco para conferir uma cobrança entregue e um `OrderPaid` publicado e verifica a chegada de um trace e de uma métrica ao collector.
